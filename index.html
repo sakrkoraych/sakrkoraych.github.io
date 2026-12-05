@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>sakrkoraych</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12261f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500;700&family=Public+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#f2f5f2;--surface:#ffffff;--ink:#12261f;--muted:#5b6b64;--line:#d5ded9;--accent:#b8860b;--accent-ink:#ffffff;--ok:#1f7a4d;--okbg:#e2f3ea;--bad:#b3342b;--badbg:#f9e3e0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1815;--surface:#16241f;--ink:#e8efeb;--muted:#9fb0a8;--line:#2a3c35;--accent:#e0a82e;--accent-ink:#1a1405;--ok:#6fd1a0;--okbg:#17332a;--bad:#f0877e;--badbg:#3a1f1c;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:1.25rem 1rem 3rem}
+h1,h2{font-family:"Newsreader",Georgia,serif;line-height:1.15;margin:0 0 .5rem}
+h1{font-size:2.4rem;font-weight:700}
+h2{font-size:1.45rem}
+p{margin:.25rem 0 1rem;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1rem;margin:0 0 .75rem}
+button,input{font:inherit}
+.btn{display:block;width:100%;background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:.85rem 1rem;font-weight:600;cursor:pointer;margin:0 0 .6rem}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible,.opt:focus-within,.mod:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=search]{width:100%;padding:.8rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);margin:0 0 .75rem}
+.err{color:var(--bad);min-height:1.5rem;margin:0 0 .5rem}
+.mod{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;margin:0 0 .5rem;cursor:pointer}
+.mod small{color:var(--muted)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:0 0 1rem;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.opt{display:flex;gap:.7rem;align-items:flex-start;padding:.75rem;border:1px solid var(--line);border-radius:10px;margin:0 0 .5rem;background:var(--surface);cursor:pointer}
+.opt input{margin-top:.3rem;width:1.1rem;height:1.1rem;accent-color:var(--accent);flex:none}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.expl{border-left:4px solid var(--accent);padding:.1rem .8rem;margin:.9rem 0}
+.score{font-family:"Newsreader",Georgia,serif;font-size:3.2rem;font-weight:700;margin:.5rem 0}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 0 1rem;color:var(--muted)}
+.top button{background:none;border:0;color:var(--muted);cursor:pointer;text-decoration:underline}
+.credit{margin-top:2rem;font-size:.8rem;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+var SB="https://gsrxmmsynospykgjofar.supabase.co",KEY="sb_publishable_MW1TnnexxoF_Q03yh-KBLg_KG7-kei8";
+var app=document.getElementById("app"),S={},MODS=[],CACHE={},MEMDEV=null;
+function st(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function stDel(k){try{localStorage.removeItem(k)}catch(e){}}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function render(h){app.innerHTML=h;window.scrollTo(0,0)}
+function dev(){var d=st("sk_dev")||MEMDEV;if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random();MEMDEV=d;st("sk_dev",d)}return d}
+function rpc(fn,args,hdr){var h={"apikey":KEY,"Content-Type":"application/json"};if(hdr)for(var k in hdr)h[k]=hdr[k];return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args)}).then(function(r){if(r.status===416)return [];return r.json().then(function(j){if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){var e=new Error("x");e.kind="net";throw e})}
+function idb(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb(null)};r.onsuccess=function(){cb(r.result)}}catch(e){cb(null)}}
+function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res(null);return}try{var g=db.transaction("kv").objectStore("kv").get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
+function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
+function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").clear()}catch(e){}})}
+function dlAll(btn){var i=0;btn.disabled=true;
+function next(){if(i>=MODS.length){btn.textContent="Terminé : tout est disponible sans internet";return}
+var n=MODS[i].module;btn.textContent="Téléchargement "+(i+1)+"/"+MODS.length+"…";
+idbGet("m:"+n).then(function(c){if(c){i++;next();return}
+loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});return idbSet("m:"+n,CACHE[n])}).then(function(){i++;next()}).catch(function(){btn.textContent="Échec. Réessaie avec une meilleure connexion.";btn.disabled=false})})}
+next()}
+function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
+function login(msg){
+render('<h1>sakrkoraych</h1><p>Entraîne-toi au résidanat avec des QCM corrigés. Entre ton code d’activation pour commencer.</p><div class="card"><input id="code" type="text" placeholder="SKR-XXXXXXXX" autocomplete="off" autocapitalize="characters" aria-label="Code d’activation"><div class="err" id="err" role="alert">'+(msg||"")+'</div><button class="btn" id="go">Activer mon code</button></div>');
+document.getElementById("go").onclick=function(){
+var v=document.getElementById("code").value.trim().toUpperCase();if(!v)return;
+var b=this;b.disabled=true;b.textContent="Vérification…";
+rpc("list_modules",{p_code:v,p_device:dev()}).then(function(rows){st("sk_code",v);st("sk_mods",JSON.stringify(rows));MODS=rows;home()}).catch(function(e){
+login(e.kind==="invalid"?"Code invalide, expiré ou déjà utilisé sur un autre appareil.":"Connexion impossible. Vérifie ton internet et réessaie.")})};
+}
+function boot(){
+var c=st("sk_code");if(!c){login();return}
+loading("Connexion…");
+rpc("list_modules",{p_code:c,p_device:dev()}).then(function(rows){MODS=rows;st("sk_mods",JSON.stringify(rows));home()}).catch(function(e){
+if(e.kind==="invalid"){stDel("sk_code");stDel("sk_mods");idbClear();login("Ton accès n’est plus valide. Entre un code valide.")}
+else{var cm=null;try{cm=JSON.parse(st("sk_mods")||"null")}catch(x){}
+if(cm&&cm.length){MODS=cm;home()}
+else render('<h2>Connexion impossible</h2><p>Vérifie ton internet puis réessaie.</p><button class="btn" id="re">Réessayer</button>')}
+var r=document.getElementById("re");if(r)r.onclick=boot})}
+function home(q){
+var total=0;MODS.forEach(function(m){total+=m.n});
+var h='<div class="top"><span>sakrkoraych</span><button id="out">Quitter</button></div><h2>Choisis un module</h2><p>'+MODS.length+' modules, '+total.toLocaleString("fr-FR")+' QCM à réponses multiples.</p><button class="btn ghost" id="dl">Télécharger pour travailler sans internet</button><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
+MODS.forEach(function(m){
+if(q&&m.module.toLowerCase().indexOf(q.toLowerCase())<0)return;
+h+='<button class="mod" data-n="'+esc(m.module)+'"><span><strong>'+esc(m.module)+'</strong><br><small>'+m.n+' questions</small></span><span aria-hidden="true">›</span></button>'});
+render(h+'</div>');
+document.getElementById("dl").onclick=function(){dlAll(this)};
+var inp=document.getElementById("q");
+inp.oninput=function(){var v=inp.value;home(v);var e=document.getElementById("q");e.focus();e.setSelectionRange(v.length,v.length)};
+Array.prototype.forEach.call(document.querySelectorAll(".mod"),function(b){b.onclick=function(){setup(b.dataset.n)}});
+document.getElementById("out").onclick=function(){stDel("sk_code");stDel("sk_mods");idbClear();CACHE={};login()};
+}
+function setup(n){
+var N=0;MODS.forEach(function(m){if(m.module===n)N=m.n});
+render('<div class="top"><span>'+esc(n)+'</span><button id="back">Modules</button></div><h2>Comment veux-tu t’entraîner ?</h2><p>'+N+' questions disponibles dans ce module.</p><button class="btn" data-k="10">10 questions au hasard</button><button class="btn" data-k="25">25 questions au hasard</button><button class="btn ghost" data-k="all">Tout le module, dans l’ordre</button>');
+document.getElementById("back").onclick=function(){home()};
+Array.prototype.forEach.call(document.querySelectorAll("[data-k]"),function(b){b.onclick=function(){start(n,b.dataset.k)}});
+}
+function loadAll(n,from,acc){return rpc("get_questions",{p_code:st("sk_code"),p_device:dev(),p_module:n},{"Range-Unit":"items","Range":from+"-"+(from+999)}).then(function(rows){acc=acc.concat(rows);return rows.length>=1000?loadAll(n,from+1000,acc):acc})}
+function start(n,k){
+function go(all){
+var list;all=all.slice();
+if(k==="all")list=all;
+else{for(var i=all.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=all[i];all[i]=all[j];all[j]=t}list=all.slice(0,+k)}
+S={n:n,k:k,list:list,i:0,score:0,done:false};question()}
+if(CACHE[n]){go(CACHE[n]);return}
+loading("Chargement des questions…");
+idbGet("m:"+n).then(function(c){if(c){CACHE[n]=c;go(c);return}
+return loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});idbSet("m:"+n,CACHE[n]);go(CACHE[n])})}).catch(function(e){
+if(e.kind==="invalid"){stDel("sk_code");login("Ton accès n’est plus valide. Entre un code valide.")}
+else render('<h2>Chargement impossible</h2><p>Vérifie ton internet puis réessaie.</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
+var r=document.getElementById("re");if(r){r.onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)}}})}
+function question(){
+var q=S.list[S.i];S.done=false;
+var h='<div class="top"><span>'+esc(S.n)+' — '+(S.i+1)+'/'+S.list.length+'</span><button id="back">Arrêter</button></div><div class="bar"><i style="width:'+(S.i/S.list.length*100)+'%"></i></div><h2>'+esc(q[0])+'</h2><p>Coche toutes les bonnes réponses.</p><div id="opts">';
+q[1].forEach(function(o,i){h+='<label class="opt"><input type="checkbox" value="'+i+'"><span>'+String.fromCharCode(65+i)+'. '+esc(o)+'</span></label>'});
+render(h+'</div><div id="fb"></div><button class="btn" id="val">Valider</button>');
+document.getElementById("back").onclick=function(){setup(S.n)};
+document.getElementById("val").onclick=function(){
+if(!S.done){
+var picked=[];
+Array.prototype.forEach.call(document.querySelectorAll("#opts input"),function(b,i){
+if(b.checked)picked.push(i);b.disabled=true;
+var right=q[2].indexOf(i)>-1;
+if(right)b.parentNode.classList.add("ok");else if(b.checked)b.parentNode.classList.add("bad")});
+var good=picked.length===q[2].length&&picked.every(function(p){return q[2].indexOf(p)>-1});
+if(good)S.score++;S.done=true;
+var letters=q[2].map(function(i){return String.fromCharCode(65+i)}).join(", ");
+document.getElementById("fb").innerHTML='<div class="expl"><strong>'+(good?"Correct.":"Réponse attendue : "+letters+".")+'</strong></div>';
+this.textContent=S.i+1<S.list.length?"Question suivante":"Voir mon score";
+}else if(S.i+1<S.list.length){S.i++;question()}else result()};
+}
+function result(){
+var pct=Math.round(S.score/S.list.length*100);
+render('<h2>'+esc(S.n)+' terminé</h2><div class="score">'+S.score+' / '+S.list.length+'</div><p>'+pct+' % de questions réussies. Une question est juste seulement si tu as coché toutes les bonnes réponses et aucune autre.</p><button class="btn" id="again">Recommencer</button><button class="btn ghost" id="mods">Choisir un autre module</button>');
+document.getElementById("again").onclick=function(){start(S.n,S.k)};
+document.getElementById("mods").onclick=function(){home()};
+}
+boot();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
+</script>
+</body>
+</html>
