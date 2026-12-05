@@ -53,16 +53,19 @@ function stDel(k){try{localStorage.removeItem(k)}catch(e){}}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function render(h){app.innerHTML=h;window.scrollTo(0,0)}
 function dev(){var d=st("sk_dev")||MEMDEV;if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random();MEMDEV=d;st("sk_dev",d)}return d}
-function rpc(fn,args,hdr){var h={"apikey":KEY,"Content-Type":"application/json"};if(hdr)for(var k in hdr)h[k]=hdr[k];return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args)}).then(function(r){if(r.status===416)return [];return r.json().then(function(j){if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){var e=new Error("x");e.kind="net";throw e})}
+function rpc(fn,args,hdr,tmo){var h={"apikey":KEY,"Content-Type":"application/json"};if(hdr)for(var k in hdr)h[k]=hdr[k];var ac=window.AbortController?new AbortController():null;var tm=ac?setTimeout(function(){ac.abort()},tmo||15000):null;return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);if(r.status===416)return [];return r.json().then(function(j){if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){clearTimeout(tm);var e=new Error("x");e.kind="net";throw e})}
 function idb(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb(null)};r.onsuccess=function(){cb(r.result)}}catch(e){cb(null)}}
 function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res(null);return}try{var g=db.transaction("kv").objectStore("kv").get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
 function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").clear()}catch(e){}})}
-function dlAll(btn){var i=0;btn.disabled=true;
-function next(){if(i>=MODS.length){btn.textContent="Terminé : tout est disponible sans internet";return}
-var n=MODS[i].module;btn.textContent="Téléchargement "+(i+1)+"/"+MODS.length+"…";
+var DLSTAT="",AUTO=false,OFFLINE=false;
+function setStat(t){DLSTAT=t;var e=document.getElementById("dlst");if(e)e.textContent=t}
+function dlAll(force){
+if(OFFLINE)return;if(AUTO&&!force)return;AUTO=true;var i=0,fails=0;
+function next(){if(i>=MODS.length){setStat(fails?"Téléchargement incomplet ("+fails+" échec). Appuie sur le bouton pour réessayer.":"✓ Tous les modules sont disponibles sans internet.");return}
+var n=MODS[i].module;setStat("Téléchargement pour le mode sans internet : "+(i+1)+"/"+MODS.length+"…");
 idbGet("m:"+n).then(function(c){if(c){i++;next();return}
-loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});return idbSet("m:"+n,CACHE[n])}).then(function(){i++;next()}).catch(function(){btn.textContent="Échec. Réessaie avec une meilleure connexion.";btn.disabled=false})})}
+loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});return idbSet("m:"+n,CACHE[n])}).then(function(){i++;next()}).catch(function(){fails++;i++;next()})})}
 next()}
 function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
 function login(msg){
@@ -70,30 +73,31 @@ render('<h1>sakrkoraych</h1><p>Entraîne-toi au résidanat avec des QCM corrigé
 document.getElementById("go").onclick=function(){
 var v=document.getElementById("code").value.trim().toUpperCase();if(!v)return;
 var b=this;b.disabled=true;b.textContent="Vérification…";
-rpc("list_modules",{p_code:v,p_device:dev()}).then(function(rows){st("sk_code",v);st("sk_mods",JSON.stringify(rows));MODS=rows;home()}).catch(function(e){
+rpc("list_modules",{p_code:v,p_device:dev()},null,8000).then(function(rows){st("sk_code",v);st("sk_mods",JSON.stringify(rows));MODS=rows;home()}).catch(function(e){
 login(e.kind==="invalid"?"Code invalide, expiré ou déjà utilisé sur un autre appareil.":"Connexion impossible. Vérifie ton internet et réessaie.")})};
 }
 function boot(){
 var c=st("sk_code");if(!c){login();return}
 loading("Connexion…");
-rpc("list_modules",{p_code:c,p_device:dev()}).then(function(rows){MODS=rows;st("sk_mods",JSON.stringify(rows));home()}).catch(function(e){
+rpc("list_modules",{p_code:c,p_device:dev()},null,8000).then(function(rows){MODS=rows;st("sk_mods",JSON.stringify(rows));home()}).catch(function(e){
 if(e.kind==="invalid"){stDel("sk_code");stDel("sk_mods");idbClear();login("Ton accès n’est plus valide. Entre un code valide.")}
 else{var cm=null;try{cm=JSON.parse(st("sk_mods")||"null")}catch(x){}
-if(cm&&cm.length){MODS=cm;home()}
+if(cm&&cm.length){MODS=cm;OFFLINE=true;DLSTAT="Mode sans internet : les modules déjà téléchargés sont disponibles.";home()}
 else render('<h2>Connexion impossible</h2><p>Vérifie ton internet puis réessaie.</p><button class="btn" id="re">Réessayer</button>')}
 var r=document.getElementById("re");if(r)r.onclick=boot})}
 function home(q){
 var total=0;MODS.forEach(function(m){total+=m.n});
-var h='<div class="top"><span>sakrkoraych</span><button id="out">Quitter</button></div><h2>Choisis un module</h2><p>'+MODS.length+' modules, '+total.toLocaleString("fr-FR")+' QCM à réponses multiples.</p><button class="btn ghost" id="dl">Télécharger pour travailler sans internet</button><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
+var h='<div class="top"><span>sakrkoraych</span><button id="out">Quitter</button></div><h2>Choisis un module</h2><p>'+MODS.length+' modules, '+total.toLocaleString("fr-FR")+' QCM à réponses multiples.</p><p id="dlst">'+DLSTAT+'</p><button class="btn ghost" id="dl">Relancer le téléchargement hors-ligne</button><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
 MODS.forEach(function(m){
 if(q&&m.module.toLowerCase().indexOf(q.toLowerCase())<0)return;
 h+='<button class="mod" data-n="'+esc(m.module)+'"><span><strong>'+esc(m.module)+'</strong><br><small>'+m.n+' questions</small></span><span aria-hidden="true">›</span></button>'});
 render(h+'</div>');
-document.getElementById("dl").onclick=function(){dlAll(this)};
+document.getElementById("dl").onclick=function(){dlAll(true)};
+dlAll(false);
 var inp=document.getElementById("q");
 inp.oninput=function(){var v=inp.value;home(v);var e=document.getElementById("q");e.focus();e.setSelectionRange(v.length,v.length)};
 Array.prototype.forEach.call(document.querySelectorAll(".mod"),function(b){b.onclick=function(){setup(b.dataset.n)}});
-document.getElementById("out").onclick=function(){stDel("sk_code");stDel("sk_mods");idbClear();CACHE={};login()};
+document.getElementById("out").onclick=function(){stDel("sk_code");stDel("sk_mods");idbClear();CACHE={};AUTO=false;OFFLINE=false;DLSTAT="";login()};
 }
 function setup(n){
 var N=0;MODS.forEach(function(m){if(m.module===n)N=m.n});
@@ -101,7 +105,7 @@ render('<div class="top"><span>'+esc(n)+'</span><button id="back">Modules</butto
 document.getElementById("back").onclick=function(){home()};
 Array.prototype.forEach.call(document.querySelectorAll("[data-k]"),function(b){b.onclick=function(){start(n,b.dataset.k)}});
 }
-function loadAll(n,from,acc){return rpc("get_questions",{p_code:st("sk_code"),p_device:dev(),p_module:n},{"Range-Unit":"items","Range":from+"-"+(from+999)}).then(function(rows){acc=acc.concat(rows);return rows.length>=1000?loadAll(n,from+1000,acc):acc})}
+function loadAll(n,from,acc){return rpc("get_questions",{p_code:st("sk_code"),p_device:dev(),p_module:n},{"Range-Unit":"items","Range":from+"-"+(from+999)},40000).then(function(rows){acc=acc.concat(rows);return rows.length>=1000?loadAll(n,from+1000,acc):acc})}
 function start(n,k){
 function go(all){
 var list;all=all.slice();
