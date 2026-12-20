@@ -62,7 +62,10 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
 function render(h){app.innerHTML=h;window.scrollTo(0,0)}
 function dev(){var d=st("sk_dev")||MEMDEV;if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random();MEMDEV=d;st("sk_dev",d)}return d}
 function rpc(fn,args,tmo){var ac=window.AbortController?new AbortController():null;var tm=ac?setTimeout(function(){ac.abort()},tmo||10000):null;
-return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json"},body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){return r.json().then(function(j){clearTimeout(tm);if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){clearTimeout(tm);var e=new Error("x");e.kind="net";throw e})}
+function fail(kind,msg){clearTimeout(tm);var e=new Error(msg||kind);e.kind=kind;e.msg=msg||"";throw e}
+return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json"},body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(x){}
+if(!r.ok){var m=(j&&(j.message||j.msg||j.error))||("HTTP "+r.status);fail(m.indexOf("code_invalid")>-1?"invalid":"server",m)}
+clearTimeout(tm);if(j===null)fail("server","Réponse vide du serveur");return j})},function(){fail("net")})}
 function idb(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb(null)};r.onsuccess=function(){cb(r.result)}}catch(e){cb(null)}}
 function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res(null);return}try{var g=db.transaction("kv").objectStore("kv").get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
@@ -94,7 +97,7 @@ document.getElementById("go").onclick=function(){
 var v=document.getElementById("code").value.trim().toUpperCase();if(!v)return;
 var b=this;b.disabled=true;b.textContent="Vérification…";
 rpc("get_key",{p_code:v,p_device:dev()},15000).then(function(k){st("sk_code",v);st("sk_key",k);home()}).catch(function(e){
-login(e.kind==="invalid"?"Code invalide, expiré ou déjà utilisé sur un autre appareil.":"Connexion impossible. Vérifie ton internet et réessaie.")})};
+login(e.kind==="invalid"?"Code invalide, expiré ou déjà utilisé sur un autre appareil.":e.kind==="server"?"Erreur du serveur : "+esc(e.msg):"Connexion impossible. Vérifie ton internet et réessaie.")})};
 }
 function boot(){
 if(!st("sk_key")||!st("sk_code")){login();return}
