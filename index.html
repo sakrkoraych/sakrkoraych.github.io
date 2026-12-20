@@ -44,6 +44,7 @@ input[type=text],input[type=search]{width:100%;padding:.8rem;border:1px solid va
 .stats{display:flex;gap:.5rem;margin:0 0 .75rem}
 .chip{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.5rem .25rem;text-align:center;font-weight:600}
 .chip small{display:block;color:var(--muted);font-weight:400;font-size:.75rem}
+.modrow{display:flex;gap:.5rem;align-items:stretch}.modrow .mod{flex:1;margin:0 0 .5rem}.dlb{width:3.2rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:1.2rem;cursor:pointer;margin:0 0 .5rem}.dlb.ok{color:var(--ok);border-color:var(--ok)}.dlb:disabled{opacity:.7;cursor:default}
 .bar.mini{display:block;height:5px;margin:.45rem 0 0}
 .expl.good{border-left-color:var(--ok)}.expl.wrong{border-left-color:var(--bad)}
 .big{font-size:3.5rem;text-align:center;margin-top:1rem}
@@ -55,7 +56,7 @@ input[type=text],input[type=search]{width:100%;padding:.8rem;border:1px solid va
 <script>
 var SB="https://gsrxmmsynospykgjofar.supabase.co",KEY="sb_publishable_MW1TnnexxoF_Q03yh-KBLg_KG7-kei8";
 var MODS=[{"m": "Anapathologie", "n": 301, "c": 0}, {"m": "Biochimie", "n": 951, "c": 0}, {"m": "Cardiologie", "n": 837, "c": 0}, {"m": "Chirurgie générale", "n": 419, "c": 1}, {"m": "Chirurgie infantile", "n": 55, "c": 1}, {"m": "Dermatologie", "n": 347, "c": 1}, {"m": "Embryologie", "n": 88, "c": 1}, {"m": "Endocrinologie", "n": 387, "c": 1}, {"m": "Gynécologie", "n": 488, "c": 1}, {"m": "Génétique", "n": 90, "c": 1}, {"m": "Hemobiologie", "n": 69, "c": 1}, {"m": "Hepato gastro", "n": 534, "c": 1}, {"m": "Histologie", "n": 602, "c": 2}, {"m": "Hématologie", "n": 624, "c": 2}, {"m": "Immunologie", "n": 415, "c": 2}, {"m": "Maladie infectieuse", "n": 434, "c": 2}, {"m": "Microbiologie", "n": 239, "c": 3}, {"m": "Médecine de travail", "n": 135, "c": 3}, {"m": "Médecine légale", "n": 56, "c": 3}, {"m": "Neurochirurgie", "n": 223, "c": 3}, {"m": "Neurologie", "n": 537, "c": 3}, {"m": "Néphrologie", "n": 158, "c": 3}, {"m": "ORL", "n": 202, "c": 3}, {"m": "Ophtalmologie", "n": 51, "c": 3}, {"m": "Orthopédie traumatologie", "n": 353, "c": 3}, {"m": "Parasitologie", "n": 126, "c": 3}, {"m": "Physiologie", "n": 1422, "c": 4}, {"m": "Pneumologie", "n": 375, "c": 4}, {"m": "Psychiatrie", "n": 183, "c": 4}, {"m": "Pédiatrie", "n": 297, "c": 5}, {"m": "Radiologie", "n": 56, "c": 5}, {"m": "Rhumatologie", "n": 95, "c": 5}, {"m": "Réanimation", "n": 67, "c": 5}, {"m": "Thérapeutique", "n": 231, "c": 5}, {"m": "Urologie", "n": 90, "c": 5}, {"m": "Épidémiologie", "n": 32, "c": 5}],NCH=6;
-var app=document.getElementById("app"),S={},RAW={},DEC={},MEMDEV=null,DLSTAT="",AUTO=false;
+var app=document.getElementById("app"),S={},RAW={},DEC={},MEMDEV=null;
 function st(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function stDel(k){try{localStorage.removeItem(k)}catch(e){}}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
@@ -71,33 +72,24 @@ function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
 function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").clear()}catch(e){}})}
 function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-function setStat(t){DLSTAT=t;var e=document.getElementById("dlst");if(e)e.textContent=t}
-function xhrChunk(ci,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open("GET","data"+(ci+1)+".bin?r="+Date.now());x.responseType="arraybuffer";x.timeout=240000;
-x.onprogress=function(e){if(e.lengthComputable&&onp)onp(Math.round(e.loaded/e.total*100))};
-x.onload=function(){if(x.status===200&&x.response&&x.response.byteLength>1000)res(x.response);else rej(new Error("http"))};
-x.onerror=function(){rej(new Error("net"))};x.ontimeout=function(){rej(new Error("timeout"))};x.send()})}
-function dlRetry(ci,onp,n){return xhrChunk(ci,onp).catch(function(e){if(n<=1)throw e;return new Promise(function(r){setTimeout(r,2000)}).then(function(){return dlRetry(ci,onp,n-1)})})}
 function ensureChunk(ci,onp){if(RAW[ci])return Promise.resolve(RAW[ci]);
 return idbGet("c:"+ci).then(function(b){if(b){RAW[ci]=b;return b}
 return dlRetry(ci,onp,3).then(function(buf){RAW[ci]=buf;return idbSet("c:"+ci,buf).then(function(){return buf})})})}
 function decChunk(ci){if(DEC[ci])return Promise.resolve(DEC[ci]);
 if(!(window.crypto&&crypto.subtle))return Promise.reject(new Error("nocrypto"));
-var raw=st("sk_key");
-if(!raw)return Promise.reject(new Error("cle_aes_absente_localstorage"));
-var norm=String(raw).trim().replace(/-/g,"+").replace(/_/g,"/");
-while(norm.length%4)norm+="=";
-return crypto.subtle.importKey("raw",b64(norm),{name:"AES-GCM"},false,["decrypt"]).then(function(k){
-var u=new Uint8Array(RAW[ci]);
-if(u.length<29)return Promise.reject(new Error("fichier_bin_trop_court: "+u.length));
-return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},k,u.subarray(12))}).then(function(pt){
-DEC[ci]=JSON.parse(new TextDecoder().decode(pt));return DEC[ci]})}
-function dlAll(force){
-if(AUTO&&!force)return;AUTO=true;var ci=0,failed=[];
-function next(){if(ci>=NCH){setStat(failed.length?"Échec pour la partie "+failed.join(", ")+". Appuie sur le bouton pour réessayer.":"✓ Tout est téléchargé : l’application fonctionne sans internet.");return}
-var cur=ci;setStat("Téléchargement de la partie "+(cur+1)+"/"+NCH+"…");
-ensureChunk(cur,function(p){setStat("Téléchargement de la partie "+(cur+1)+"/"+NCH+" : "+p+" %")}).then(function(){ci++;next()}).catch(function(){failed.push(cur+1);ci++;next()})}
-next()}
-function wipe(){stDel("sk_code");stDel("sk_key");idbClear();RAW={};DEC={};AUTO=false;DLSTAT=""}
+return crypto.subtle.importKey("raw",b64(st("sk_key")),{name:"AES-GCM"},false,["decrypt"]).then(function(k){var u=new Uint8Array(RAW[ci]);
+return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},k,u.subarray(12))}).then(function(pt){DEC[ci]=JSON.parse(new TextDecoder().decode(pt));return DEC[ci]})}
+function idbKeys(cb){idb(function(db){if(!db){cb([]);return}try{var r=db.transaction("kv").objectStore("kv").getAllKeys();r.onsuccess=function(){cb(r.result||[])};r.onerror=function(){cb([])}}catch(e){cb([])}})}
+var CACHED={};
+function checkCached(){idbKeys(function(keys){for(var i=0;i<NCH;i++)CACHED[i]=keys.indexOf("c:"+i)>-1;
+Array.prototype.forEach.call(document.querySelectorAll(".dlb"),function(b){var c=+b.dataset.c;b.textContent=CACHED[c]?"✓":"↓";b.classList.toggle("ok",!!CACHED[c]);b.setAttribute("aria-label",CACHED[c]?"Module disponible hors-ligne":"Télécharger ce module")})})}
+function dlChunk(c){
+var btns=Array.prototype.filter.call(document.querySelectorAll(".dlb"),function(b){return +b.dataset.c===c});
+function upd(t){btns.forEach(function(b){b.textContent=t})}
+btns.forEach(function(b){b.disabled=true});upd("…");
+ensureChunk(c,function(p){upd(p+"%")}).then(function(){CACHED[c]=true;btns.forEach(function(b){b.disabled=false});checkCached()})
+.catch(function(){btns.forEach(function(b){b.disabled=false});upd("↓");alert("Téléchargement impossible. Vérifie ta connexion et réessaie.")})}
+function wipe(){stDel("sk_code");stDel("sk_key");idbClear();RAW={};DEC={};CACHED={}}
 function login(msg){
 render('<h1>sakrkoraych</h1><p>Entraîne-toi au résidanat avec des QCM corrigés. Entre ton code d’activation pour commencer.</p><div class="card"><input id="code" type="text" placeholder="SKR-XXXXXXXX" autocomplete="off" autocapitalize="characters" aria-label="Code d’activation"><div class="err" id="err" role="alert">'+(msg||"")+'</div><button class="btn" id="go">Activer mon code</button></div>');
 document.getElementById("go").onclick=function(){
@@ -134,18 +126,18 @@ var p=prog(),lv=lvl(p.xp),sk=streakNow(),dn=dnNow();
 var h='<div class="top"><span>sakrkoraych</span><button id="out">Quitter</button></div>'
 +'<div class="stats"><div class="chip">🔥 '+sk+'<small>'+(sk>1?"jours de suite":"jour")+'</small></div><div class="chip">⭐ '+p.xp+'<small>Niveau '+lv.l+'</small></div><div class="chip">🎯 '+Math.min(dn,GOAL)+'/'+GOAL+'<small>aujourd’hui</small></div></div>'
 +'<div class="bar" aria-label="Progression du niveau"><i style="width:'+lv.pct+'%"></i></div><p>Encore '+lv.left+' XP pour le niveau '+(lv.l+1)+'.</p>'
-+'<h2>Choisis un module</h2><p id="dlst">'+DLSTAT+'</p><button class="btn ghost" id="inst" style="display:'+(DEFERRED?"block":"none")+'">Installer l’application</button><button class="btn ghost" id="dl">Relancer le téléchargement hors-ligne</button><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
++'<h2>Choisis un module</h2><p>Télécharge chaque module pour l’utiliser sans internet.</p><button class="btn ghost" id="inst" style="display:'+(DEFERRED?"block":"none")+'">Installer l’application</button><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
 MODS.forEach(function(m){
 if(q&&m.m.toLowerCase().indexOf(q.toLowerCase())<0)return;
 var pc=mastery(m.m);
-h+='<button class="mod" data-n="'+esc(m.m)+'"><span style="flex:1"><strong>'+esc(m.m)+' '+crown(pc)+'</strong><br><small>'+m.n+' questions · '+pc+' % maîtrisé</small><span class="bar mini"><i style="width:'+pc+'%"></i></span></span><span aria-hidden="true">›</span></button>'});
+h+='<div class="modrow"><button class="mod" data-n="'+esc(m.m)+'"><span style="flex:1"><strong>'+esc(m.m)+' '+crown(pc)+'</strong><br><small>'+m.n+' questions · '+pc+' % maîtrisé</small><span class="bar mini"><i style="width:'+pc+'%"></i></span></span><span aria-hidden="true">›</span></button><button class="dlb" data-c="'+m.c+'" aria-label="Télécharger ce module" title="Télécharger">↓</button></div>'});
 render(h+'</div><p class="credit">Pour installer sans bouton : menu ⋮ du navigateur, puis « Ajouter à l’écran d’accueil ».</p>');
-document.getElementById("dl").onclick=function(){dlAll(true)};
 document.getElementById("inst").onclick=function(){if(DEFERRED){DEFERRED.prompt()}};
-dlAll(false);
+checkCached();
 var inp=document.getElementById("q");
 inp.oninput=function(){var v=inp.value;home(v);var e=document.getElementById("q");e.focus();e.setSelectionRange(v.length,v.length)};
 Array.prototype.forEach.call(document.querySelectorAll(".mod"),function(b){b.onclick=function(){setup(b.dataset.n)}});
+Array.prototype.forEach.call(document.querySelectorAll(".dlb"),function(b){b.onclick=function(e){e.stopPropagation();dlChunk(+b.dataset.c)}});
 document.getElementById("out").onclick=function(){wipe();login()};
 }
 function setup(n){
@@ -166,14 +158,9 @@ else list=shuffle(all).slice(0,+k);
 if(!list.length){setup(n);return}
 S={n:n,k:k,list:list,i:0,score:0,done:false,combo:0,xp:0,lv0:lvl(prog().xp).l};question()}
 loading("Préparation du module…");
-ensureChunk(ci,function(p){loading("Téléchargement : "+p+" %")}).then(function(){return decChunk(ci)}).then(function(d){
-if(!d||!d[n])throw new Error("module_absent_dans_json: "+n+" | clés: "+(d?Object.keys(d).slice(0,8).join(", "):"null"));
-go(d[n]);
-}).catch(function(e){
-var msg=(e&&(e.name?e.name+": ":"")+(e.message||String(e)))||"inconnu";
-var rawKey=st("sk_key")||"";
-render('<h2>Module indisponible</h2><p><strong>Erreur réelle :</strong> '+esc(msg)+'</p><p>Partie '+(ci+1)+'/6 · Taille .bin : '+(RAW[ci]?RAW[ci].byteLength:"0")+' octets · Clé locale : '+(rawKey?rawKey.length+" caractères":"absente")+'</p><p>Vérifie que la clé AES dans Supabase (table sk_secret) est exactement la même que celle utilisée pour chiffrer data1..6.bin.</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
-document.getElementById("re").onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)})}
+ensureChunk(ci,function(p){loading("Téléchargement : "+p+" %")}).then(function(){return decChunk(ci)}).then(function(d){go(d[n])}).catch(function(e){
+render('<h2>Module indisponible</h2><p>'+(e&&e.message==="nocrypto"?"Ce navigateur est trop ancien. Mets à jour Chrome ou Android System WebView.":"Cette partie n’est pas encore téléchargée. Connecte-toi à internet une fois, puis réessaie.")+'</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
+document.getElementById("re").onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)}})}
 function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
 var CHEER=["Bravo !","Excellent !","Parfait !","Continue comme ça !","Bien joué !"];
 function question(){
