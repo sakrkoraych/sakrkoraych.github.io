@@ -53,7 +53,7 @@ function stDel(k){try{localStorage.removeItem(k)}catch(e){}}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function render(h){app.innerHTML=h;window.scrollTo(0,0)}
 function dev(){var d=st("sk_dev")||MEMDEV;if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random();MEMDEV=d;st("sk_dev",d)}return d}
-function rpc(fn,args,hdr,tmo){var h={"apikey":KEY,"Content-Type":"application/json"};if(hdr)for(var k in hdr)h[k]=hdr[k];var ac=window.AbortController?new AbortController():null;var tm=ac?setTimeout(function(){ac.abort()},tmo||15000):null;return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){if(r.status===416){clearTimeout(tm);return []}return r.json().then(function(j){clearTimeout(tm);if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){clearTimeout(tm);var e=new Error("x");e.kind="net";throw e})}
+function rpc(fn,args,hdr,tmo){var h={"apikey":KEY,"Content-Type":"application/json"};if(hdr)for(var k in hdr)h[k]=hdr[k];var ac=window.AbortController?new AbortController():null;var tm=ac?setTimeout(function(){ac.abort()},tmo||15000):null;return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);if(r.status===416)return [];return r.json().then(function(j){if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){clearTimeout(tm);var e=new Error("x");e.kind="net";throw e})}
 function idb(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb(null)};r.onsuccess=function(){cb(r.result)}}catch(e){cb(null)}}
 function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res(null);return}try{var g=db.transaction("kv").objectStore("kv").get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
@@ -61,11 +61,11 @@ function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","read
 var DLSTAT="",AUTO=false,OFFLINE=false;
 function setStat(t){DLSTAT=t;var e=document.getElementById("dlst");if(e)e.textContent=t}
 function dlAll(force){
-if(OFFLINE)return;if(AUTO&&!force)return;AUTO=true;var i=0,failed=[];
-function next(){if(i>=MODS.length){setStat(failed.length?"Échec pour : "+failed.join(", ")+". Appuie sur le bouton pour réessayer.":"✓ Tous les modules sont disponibles sans internet.");return}
-var n=MODS[i].module;setStat("Téléchargement "+(i+1)+"/"+MODS.length+" — "+n+"…");
+if(OFFLINE)return;if(AUTO&&!force)return;AUTO=true;var i=0,fails=0;
+function next(){if(i>=MODS.length){setStat(fails?"Téléchargement incomplet ("+fails+" échec). Appuie sur le bouton pour réessayer.":"✓ Tous les modules sont disponibles sans internet.");return}
+var n=MODS[i].module;setStat("Téléchargement pour le mode sans internet : "+(i+1)+"/"+MODS.length+"…");
 idbGet("m:"+n).then(function(c){if(c){i++;next();return}
-loadAll(n,0,[],function(c2){setStat("Téléchargement "+(i+1)+"/"+MODS.length+" — "+n+" ("+c2+" questions)…")}).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});return idbSet("m:"+n,CACHE[n])}).then(function(){i++;next()}).catch(function(){failed.push(n);i++;next()})})}
+loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});return idbSet("m:"+n,CACHE[n])}).then(function(){i++;next()}).catch(function(){fails++;i++;next()})})}
 next()}
 function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
 function login(msg){
@@ -105,7 +105,7 @@ render('<div class="top"><span>'+esc(n)+'</span><button id="back">Modules</butto
 document.getElementById("back").onclick=function(){home()};
 Array.prototype.forEach.call(document.querySelectorAll("[data-k]"),function(b){b.onclick=function(){start(n,b.dataset.k)}});
 }
-function loadAll(n,from,acc,cb){var P=400;return rpc("get_questions",{p_code:st("sk_code"),p_device:dev(),p_module:n},{"Range-Unit":"items","Range":from+"-"+(from+P-1)},25000).then(function(rows){acc=acc.concat(rows);if(cb)cb(acc.length);return rows.length>=P?loadAll(n,from+P,acc,cb):acc})}
+function loadAll(n,from,acc){return rpc("get_questions",{p_code:st("sk_code"),p_device:dev(),p_module:n},{"Range-Unit":"items","Range":from+"-"+(from+999)},40000).then(function(rows){acc=acc.concat(rows);return rows.length>=1000?loadAll(n,from+1000,acc):acc})}
 function start(n,k){
 function go(all){
 var list;all=all.slice();
