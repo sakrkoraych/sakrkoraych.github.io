@@ -82,8 +82,15 @@ return idbGet("c:"+ci).then(function(b){if(b){RAW[ci]=b;return b}
 return dlRetry(ci,onp,3).then(function(buf){RAW[ci]=buf;return idbSet("c:"+ci,buf).then(function(){return buf})})})}
 function decChunk(ci){if(DEC[ci])return Promise.resolve(DEC[ci]);
 if(!(window.crypto&&crypto.subtle))return Promise.reject(new Error("nocrypto"));
-return crypto.subtle.importKey("raw",b64(st("sk_key")),{name:"AES-GCM"},false,["decrypt"]).then(function(k){var u=new Uint8Array(RAW[ci]);
-return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},k,u.subarray(12))}).then(function(pt){DEC[ci]=JSON.parse(new TextDecoder().decode(pt));return DEC[ci]})}
+var raw=st("sk_key");
+if(!raw)return Promise.reject(new Error("cle_aes_absente_localstorage"));
+var norm=String(raw).trim().replace(/-/g,"+").replace(/_/g,"/");
+while(norm.length%4)norm+="=";
+return crypto.subtle.importKey("raw",b64(norm),{name:"AES-GCM"},false,["decrypt"]).then(function(k){
+var u=new Uint8Array(RAW[ci]);
+if(u.length<29)return Promise.reject(new Error("fichier_bin_trop_court: "+u.length));
+return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},k,u.subarray(12))}).then(function(pt){
+DEC[ci]=JSON.parse(new TextDecoder().decode(pt));return DEC[ci]})}
 function dlAll(force){
 if(AUTO&&!force)return;AUTO=true;var ci=0,failed=[];
 function next(){if(ci>=NCH){setStat(failed.length?"Échec pour la partie "+failed.join(", ")+". Appuie sur le bouton pour réessayer.":"✓ Tout est téléchargé : l’application fonctionne sans internet.");return}
@@ -159,9 +166,14 @@ else list=shuffle(all).slice(0,+k);
 if(!list.length){setup(n);return}
 S={n:n,k:k,list:list,i:0,score:0,done:false,combo:0,xp:0,lv0:lvl(prog().xp).l};question()}
 loading("Préparation du module…");
-ensureChunk(ci,function(p){loading("Téléchargement : "+p+" %")}).then(function(){return decChunk(ci)}).then(function(d){go(d[n])}).catch(function(e){
-render('<h2>Module indisponible</h2><p>'+(e&&e.message==="nocrypto"?"Ce navigateur est trop ancien. Mets à jour Chrome ou Android System WebView.":"Cette partie n’est pas encore téléchargée. Connecte-toi à internet une fois, puis réessaie.")+'</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
-document.getElementById("re").onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)}})}
+ensureChunk(ci,function(p){loading("Téléchargement : "+p+" %")}).then(function(){return decChunk(ci)}).then(function(d){
+if(!d||!d[n])throw new Error("module_absent_dans_json: "+n+" | clés: "+(d?Object.keys(d).slice(0,8).join(", "):"null"));
+go(d[n]);
+}).catch(function(e){
+var msg=(e&&(e.name?e.name+": ":"")+(e.message||String(e)))||"inconnu";
+var rawKey=st("sk_key")||"";
+render('<h2>Module indisponible</h2><p><strong>Erreur réelle :</strong> '+esc(msg)+'</p><p>Partie '+(ci+1)+'/6 · Taille .bin : '+(RAW[ci]?RAW[ci].byteLength:"0")+' octets · Clé locale : '+(rawKey?rawKey.length+" caractères":"absente")+'</p><p>Vérifie que la clé AES dans Supabase (table sk_secret) est exactement la même que celle utilisée pour chiffrer data1..6.bin.</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
+document.getElementById("re").onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)})}
 function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
 var CHEER=["Bravo !","Excellent !","Parfait !","Continue comme ça !","Bien joué !"];
 function question(){
