@@ -72,6 +72,11 @@ function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
 function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").clear()}catch(e){}})}
 function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function xhrChunk(ci,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open("GET","data"+(ci+1)+".bin?r="+Date.now());x.responseType="arraybuffer";x.timeout=90000;
+x.onprogress=function(e){if(e.lengthComputable&&onp)onp(Math.round(e.loaded/e.total*100))};
+x.onload=function(){if(x.status===200&&x.response&&x.response.byteLength>1000)res(x.response);else rej(new Error("http"))};
+x.onerror=function(){rej(new Error("net"))};x.ontimeout=function(){rej(new Error("timeout"))};x.send()})}
+function dlRetry(ci,onp,n){return xhrChunk(ci,onp).catch(function(e){if(n<=1)throw e;return new Promise(function(r){setTimeout(r,2000)}).then(function(){return dlRetry(ci,onp,n-1)})})}
 function ensureChunk(ci,onp){if(RAW[ci])return Promise.resolve(RAW[ci]);
 return idbGet("c:"+ci).then(function(b){if(b){RAW[ci]=b;return b}
 return dlRetry(ci,onp,3).then(function(buf){RAW[ci]=buf;return idbSet("c:"+ci,buf).then(function(){return buf})})})}
@@ -88,7 +93,7 @@ var btns=Array.prototype.filter.call(document.querySelectorAll(".dlb"),function(
 function upd(t){btns.forEach(function(b){b.textContent=t})}
 btns.forEach(function(b){b.disabled=true});upd("…");
 ensureChunk(c,function(p){upd(p+"%")}).then(function(){CACHED[c]=true;btns.forEach(function(b){b.disabled=false});checkCached()})
-.catch(function(){btns.forEach(function(b){b.disabled=false});upd("↓");alert("Téléchargement impossible. Vérifie ta connexion et réessaie.")})}
+.catch(function(e){btns.forEach(function(b){b.disabled=false});upd("⟳");var r=e&&e.message==="timeout"?"délai dépassé":e&&e.message==="http"?"fichier introuvable":"connexion interrompue";alert("Téléchargement impossible : "+r+". Appuie sur ⟳ pour réessayer.")})}
 function wipe(){stDel("sk_code");stDel("sk_key");idbClear();RAW={};DEC={};CACHED={}}
 function login(msg){
 render('<h1>sakrkoraych</h1><p>Entraîne-toi au résidanat avec des QCM corrigés. Entre ton code d’activation pour commencer.</p><div class="card"><input id="code" type="text" placeholder="SKR-XXXXXXXX" autocomplete="off" autocapitalize="characters" aria-label="Code d’activation"><div class="err" id="err" role="alert">'+(msg||"")+'</div><button class="btn" id="go">Activer mon code</button></div>');
