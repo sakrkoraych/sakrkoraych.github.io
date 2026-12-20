@@ -70,6 +70,7 @@ clearTimeout(tm);if(j===null)fail("server","Réponse vide du serveur");return j}
 function idb(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb(null)};r.onsuccess=function(){cb(r.result)}}catch(e){cb(null)}}
 function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res(null);return}try{var g=db.transaction("kv").objectStore("kv").get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
+function idbDel(k){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").delete(k)}catch(e){}})}
 function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").clear()}catch(e){}})}
 function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 function xhrChunk(ci,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open("GET","data"+(ci+1)+".bin?r="+Date.now());x.responseType="arraybuffer";x.timeout=90000;
@@ -164,7 +165,9 @@ if(!list.length){setup(n);return}
 S={n:n,k:k,list:list,i:0,score:0,done:false,combo:0,xp:0,lv0:lvl(prog().xp).l};question()}
 loading("Préparation du module…");
 ensureChunk(ci,function(p){loading("Téléchargement : "+p+" %")}).then(function(){return decChunk(ci)}).then(function(d){go(d[n])}).catch(function(e){
-render('<h2>Module indisponible</h2><p>'+(e&&e.message==="nocrypto"?"Ce navigateur est trop ancien. Mets à jour Chrome ou Android System WebView.":"Cette partie n’est pas encore téléchargée. Connecte-toi à internet une fois, puis réessaie.")+'</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
+var msg=e&&e.message==="nocrypto"?"Ce navigateur est trop ancien. Mets à jour Chrome ou Android System WebView.":"Cette partie n’est pas encore téléchargée. Connecte-toi à internet une fois, puis réessaie.";
+if(e&&e.message!=="nocrypto"){idbDel("c:"+ci);RAW[ci]=undefined;DEC[ci]=undefined}
+render('<h2>Module indisponible</h2><p>'+msg+'</p><p><small>Détail technique : '+esc((e&&e.name||"")+" "+(e&&e.message||""))+'</small></p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
 document.getElementById("re").onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)}})}
 function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
 var CHEER=["Bravo !","Excellent !","Parfait !","Continue comme ça !","Bien joué !"];
