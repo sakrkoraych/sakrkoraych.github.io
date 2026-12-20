@@ -41,139 +41,109 @@ input[type=text],input[type=search]{width:100%;padding:.8rem;border:1px solid va
 .top{display:flex;justify-content:space-between;align-items:center;margin:0 0 1rem;color:var(--muted)}
 .top button{background:none;border:0;color:var(--muted);cursor:pointer;text-decoration:underline}
 .credit{margin-top:2rem;font-size:.8rem;color:var(--muted);text-align:center}
-.stats{display:flex;gap:.5rem;margin:0 0 .75rem}
-.chip{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.5rem .25rem;text-align:center;font-weight:600}
-.chip small{display:block;color:var(--muted);font-weight:400;font-size:.75rem}
 .modrow{display:flex;gap:.5rem;align-items:stretch}.modrow .mod{flex:1;margin:0 0 .5rem}.dlb{width:3.2rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:1.2rem;cursor:pointer;margin:0 0 .5rem}.dlb.ok{color:var(--ok);border-color:var(--ok)}.dlb:disabled{opacity:.7;cursor:default}
-.bar.mini{display:block;height:5px;margin:.45rem 0 0}
+.stats{display:flex;gap:.5rem;margin:0 0 .75rem}.chip{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.5rem .25rem;text-align:center;font-weight:600}.chip small{display:block;color:var(--muted);font-weight:400;font-size:.75rem}.big{font-size:3.5rem;text-align:center;margin-top:1rem}
 .expl.good{border-left-color:var(--ok)}.expl.wrong{border-left-color:var(--bad)}
-.big{font-size:3.5rem;text-align:center;margin-top:1rem}
-@media (prefers-reduced-motion:no-preference){.big{animation:pop .6s ease-out}@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <script>
 var SB="https://gsrxmmsynospykgjofar.supabase.co",KEY="sb_publishable_MW1TnnexxoF_Q03yh-KBLg_KG7-kei8";
-var MODS=[{"m": "Anapathologie", "n": 301, "c": 0}, {"m": "Biochimie", "n": 951, "c": 0}, {"m": "Cardiologie", "n": 837, "c": 0}, {"m": "Chirurgie générale", "n": 419, "c": 1}, {"m": "Chirurgie infantile", "n": 55, "c": 1}, {"m": "Dermatologie", "n": 347, "c": 1}, {"m": "Embryologie", "n": 88, "c": 1}, {"m": "Endocrinologie", "n": 387, "c": 1}, {"m": "Gynécologie", "n": 488, "c": 1}, {"m": "Génétique", "n": 90, "c": 1}, {"m": "Hemobiologie", "n": 69, "c": 1}, {"m": "Hepato gastro", "n": 534, "c": 1}, {"m": "Histologie", "n": 602, "c": 2}, {"m": "Hématologie", "n": 624, "c": 2}, {"m": "Immunologie", "n": 415, "c": 2}, {"m": "Maladie infectieuse", "n": 434, "c": 2}, {"m": "Microbiologie", "n": 239, "c": 3}, {"m": "Médecine de travail", "n": 135, "c": 3}, {"m": "Médecine légale", "n": 56, "c": 3}, {"m": "Neurochirurgie", "n": 223, "c": 3}, {"m": "Neurologie", "n": 537, "c": 3}, {"m": "Néphrologie", "n": 158, "c": 3}, {"m": "ORL", "n": 202, "c": 3}, {"m": "Ophtalmologie", "n": 51, "c": 3}, {"m": "Orthopédie traumatologie", "n": 353, "c": 3}, {"m": "Parasitologie", "n": 126, "c": 3}, {"m": "Physiologie", "n": 1422, "c": 4}, {"m": "Pneumologie", "n": 375, "c": 4}, {"m": "Psychiatrie", "n": 183, "c": 4}, {"m": "Pédiatrie", "n": 297, "c": 5}, {"m": "Radiologie", "n": 56, "c": 5}, {"m": "Rhumatologie", "n": 95, "c": 5}, {"m": "Réanimation", "n": 67, "c": 5}, {"m": "Thérapeutique", "n": 231, "c": 5}, {"m": "Urologie", "n": 90, "c": 5}, {"m": "Épidémiologie", "n": 32, "c": 5}],NCH=6;
-var app=document.getElementById("app"),S={},RAW={},DEC={},MEMDEV=null;
+var app=document.getElementById("app"),S={},MODS=[],CACHE={},MEMDEV=null;
 function st(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function stDel(k){try{localStorage.removeItem(k)}catch(e){}}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function render(h){app.innerHTML=h;window.scrollTo(0,0)}
 function dev(){var d=st("sk_dev")||MEMDEV;if(!d){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random();MEMDEV=d;st("sk_dev",d)}return d}
-function rpc(fn,args,tmo){var ac=window.AbortController?new AbortController():null;var tm=ac?setTimeout(function(){ac.abort()},tmo||10000):null;
-function fail(kind,msg){clearTimeout(tm);var e=new Error(msg||kind);e.kind=kind;e.msg=msg||"";throw e}
-return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json"},body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(x){}
-if(!r.ok){var m=(j&&(j.message||j.msg||j.error))||("HTTP "+r.status);fail(m.indexOf("code_invalid")>-1?"invalid":"server",m)}
-clearTimeout(tm);if(j===null)fail("server","Réponse vide du serveur");return j})},function(){fail("net")})}
+function rpc(fn,args,hdr,tmo){var h={"apikey":KEY,"Content-Type":"application/json"};if(hdr)for(var k in hdr)h[k]=hdr[k];var ac=window.AbortController?new AbortController():null;var tm=ac?setTimeout(function(){ac.abort()},tmo||15000):null;return fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args),signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);if(r.status===416)return [];return r.json().then(function(j){if(!r.ok){var e=new Error("x");e.kind=(j&&j.message&&j.message.indexOf("code_invalid")>-1)?"invalid":"net";throw e}return j})},function(){clearTimeout(tm);var e=new Error("x");e.kind="net";throw e})}
 function idb(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb(null)};r.onsuccess=function(){cb(r.result)}}catch(e){cb(null)}}
 function idbGet(k){return new Promise(function(res){idb(function(db){if(!db){res(null);return}try{var g=db.transaction("kv").objectStore("kv").get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
 function idbSet(k,v){return new Promise(function(res){idb(function(db){if(!db){res();return}try{var t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=function(){res()};t.onerror=function(){res()}}catch(e){res()}})})}
-function idbDel(k){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").delete(k)}catch(e){}})}
 function idbClear(){idb(function(db){if(!db)return;try{db.transaction("kv","readwrite").objectStore("kv").clear()}catch(e){}})}
-function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-function xhrChunk(ci,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open("GET","data"+(ci+1)+".bin?r="+Date.now());x.responseType="arraybuffer";x.timeout=90000;
-x.onprogress=function(e){if(e.lengthComputable&&onp)onp(Math.round(e.loaded/e.total*100))};
-x.onload=function(){if(x.status===200&&x.response&&x.response.byteLength>1000)res(x.response);else rej(new Error("http"))};
-x.onerror=function(){rej(new Error("net"))};x.ontimeout=function(){rej(new Error("timeout"))};x.send()})}
-function dlRetry(ci,onp,n){return xhrChunk(ci,onp).catch(function(e){if(n<=1)throw e;return new Promise(function(r){setTimeout(r,2000)}).then(function(){return dlRetry(ci,onp,n-1)})})}
-function ensureChunk(ci,onp){if(RAW[ci])return Promise.resolve(RAW[ci]);
-return idbGet("c:"+ci).then(function(b){if(b){RAW[ci]=b;return b}
-return dlRetry(ci,onp,3).then(function(buf){RAW[ci]=buf;return idbSet("c:"+ci,buf).then(function(){return buf})})})}
-function decChunk(ci){if(DEC[ci])return Promise.resolve(DEC[ci]);
-if(!(window.crypto&&crypto.subtle))return Promise.reject(new Error("nocrypto"));
-return crypto.subtle.importKey("raw",b64(st("sk_key")),{name:"AES-GCM"},false,["decrypt"]).then(function(k){var u=new Uint8Array(RAW[ci]);
-return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12)},k,u.subarray(12))}).then(function(pt){DEC[ci]=JSON.parse(new TextDecoder().decode(pt));return DEC[ci]})}
-function idbKeys(cb){idb(function(db){if(!db){cb([]);return}try{var r=db.transaction("kv").objectStore("kv").getAllKeys();r.onsuccess=function(){cb(r.result||[])};r.onerror=function(){cb([])}}catch(e){cb([])}})}
+var DLSTAT="",AUTO=false,OFFLINE=false;
 var CACHED={};
-function checkCached(){idbKeys(function(keys){for(var i=0;i<NCH;i++)CACHED[i]=keys.indexOf("c:"+i)>-1;
-Array.prototype.forEach.call(document.querySelectorAll(".dlb"),function(b){var c=+b.dataset.c;b.textContent=CACHED[c]?"✓":"↓";b.classList.toggle("ok",!!CACHED[c]);b.setAttribute("aria-label",CACHED[c]?"Module disponible hors-ligne":"Télécharger ce module")})})}
-function dlChunk(c){
-var btns=Array.prototype.filter.call(document.querySelectorAll(".dlb"),function(b){return +b.dataset.c===c});
-function upd(t){btns.forEach(function(b){b.textContent=t})}
-btns.forEach(function(b){b.disabled=true});upd("…");
-ensureChunk(c,function(p){upd(p+"%")}).then(function(){CACHED[c]=true;btns.forEach(function(b){b.disabled=false});checkCached()})
-.catch(function(e){btns.forEach(function(b){b.disabled=false});upd("⟳");var r=e&&e.message==="timeout"?"délai dépassé":e&&e.message==="http"?"fichier introuvable":"connexion interrompue";alert("Téléchargement impossible : "+r+". Appuie sur ⟳ pour réessayer.")})}
-function wipe(){stDel("sk_code");stDel("sk_key");idbClear();RAW={};DEC={};CACHED={}}
-function login(msg){
-render('<h1>sakrkoraych</h1><p>Entraîne-toi au résidanat avec des QCM corrigés. Entre ton code d’activation pour commencer.</p><div class="card"><input id="code" type="text" placeholder="SKR-XXXXXXXX" autocomplete="off" autocapitalize="characters" aria-label="Code d’activation"><div class="err" id="err" role="alert">'+(msg||"")+'</div><button class="btn" id="go">Activer mon code</button></div>');
-document.getElementById("go").onclick=function(){
-var v=document.getElementById("code").value.trim().toUpperCase();if(!v)return;
-var b=this;b.disabled=true;b.textContent="Vérification…";
-rpc("get_key",{p_code:v,p_device:dev()},15000).then(function(k){st("sk_code",v);st("sk_key",k);home()}).catch(function(e){
-login(e.kind==="invalid"?"Code invalide, expiré ou déjà utilisé sur un autre appareil.":e.kind==="server"?"Erreur du serveur : "+esc(e.msg):"Connexion impossible. Vérifie ton internet et réessaie.")})};
-}
-function boot(){
-if(!st("sk_key")||!st("sk_code")){login();return}
-home();
-rpc("get_key",{p_code:st("sk_code"),p_device:dev()},8000).then(function(k){if(k!==st("sk_key"))st("sk_key",k)}).catch(function(e){if(e.kind==="invalid"){wipe();login("Ton accès n’est plus valide. Entre un code valide.")}})}
-var PG=null,DEFERRED=null,GOAL=20;
+function idbKeys(cb){try{var r=indexedDB.open("sk",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onerror=function(){cb([])};r.onsuccess=function(){try{var q=r.result.transaction("kv").objectStore("kv").getAllKeys();q.onsuccess=function(){cb(q.result||[])};q.onerror=function(){cb([])}}catch(e){cb([])}}}catch(e){cb([])}}
+function checkCached(){idbKeys(function(keys){
+Array.prototype.forEach.call(document.querySelectorAll(".dlb"),function(b){var ok=keys.indexOf("m:"+b.dataset.n)>-1;CACHED[b.dataset.n]=ok;b.textContent=ok?"✓":"↓";b.classList.toggle("ok",ok);b.setAttribute("aria-label",ok?"Disponible hors-ligne":"Télécharger ce module")})})}
+function dlOne(n){
+var b=Array.prototype.filter.call(document.querySelectorAll(".dlb"),function(x){return x.dataset.n===n})[0];
+if(b){b.disabled=true;b.textContent="…"}
+loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});return idbSet("m:"+n,CACHE[n])}).then(function(){CACHED[n]=true;checkCached()})
+.catch(function(e){if(b){b.disabled=false;b.textContent="⟳"}var r=e&&e.kind==="net"?"connexion interrompue":e&&e.kind==="timeout"?"délai dépassé":"erreur du serveur";alert("Téléchargement impossible : "+r+". Appuie sur ⟳ pour réessayer.")})}
+var PG=null,GOAL=20;
 function pad(n){return ("0"+n).slice(-2)}
 function dstr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function today(){return dstr(new Date())}
 function yesterday(){var d=new Date();d.setDate(d.getDate()-1);return dstr(d)}
-function prog(){if(PG)return PG;var p=null;try{p=JSON.parse(st("sk_prog")||"null")}catch(e){}PG=(p&&p.mod)?p:{xp:0,streak:0,last:"",day:"",dn:0,gd:"",mod:{}};return PG}
+function prog(){if(PG)return PG;var p=null;try{p=JSON.parse(st("sk_prog")||"null")}catch(e){}PG=(p&&typeof p.xp==="number")?p:{xp:0,streak:0,last:"",day:"",dn:0,gd:"",mod:{}};return PG}
 function saveProg(){st("sk_prog",JSON.stringify(PG))}
 function streakNow(){var p=prog();return(p.last===today()||p.last===yesterday())?p.streak:0}
 function touchDay(){var p=prog(),t=today();if(p.day!==t){p.day=t;p.dn=0}if(p.last!==t){p.streak=(p.last===yesterday())?p.streak+1:1;p.last=t}}
 function dnNow(){var p=prog();return p.day===today()?p.dn:0}
 function lvl(xp){var l=Math.floor(Math.sqrt(xp/60))+1,b=(l-1)*(l-1)*60,n=l*l*60;return{l:l,pct:Math.round((xp-b)/(n-b)*100),left:n-xp}}
 function modP(n){var p=prog();if(!p.mod[n])p.mod[n]={ok:[],bad:[]};return p.mod[n]}
-function modInfo(n){for(var i=0;i<MODS.length;i++)if(MODS[i].m===n)return MODS[i]}
-function mastery(n){var m=prog().mod[n];return m?Math.round(m.ok.length/modInfo(n).n*100):0}
+function mastery(n,total){var m=prog().mod[n];return m&&total?Math.round(m.ok.length/total*100):0}
 function crown(pc){return pc>=90?"🥇":pc>=60?"🥈":pc>=30?"🥉":""}
 function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
-function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
-window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();DEFERRED=e;var b=document.getElementById("inst");if(b)b.style.display="block"});
-window.addEventListener("appinstalled",function(){DEFERRED=null;var b=document.getElementById("inst");if(b)b.style.display="none"});
+var CHEER=["Bravo !","Excellent !","Parfait !","Continue comme ça !","Bien joué !"];
+function modInfoN(n){var N=0;MODS.forEach(function(m){if(m.module===n)N=m.n});return N}
+function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
+function login(msg){
+render('<h1>sakrkoraych</h1><p>Entraîne-toi au résidanat avec des QCM corrigés. Entre ton code d’activation pour commencer.</p><div class="card"><input id="code" type="text" placeholder="SKR-XXXXXXXX" autocomplete="off" autocapitalize="characters" aria-label="Code d’activation"><div class="err" id="err" role="alert">'+(msg||"")+'</div><button class="btn" id="go">Activer mon code</button></div>');
+document.getElementById("go").onclick=function(){
+var v=document.getElementById("code").value.trim().toUpperCase();if(!v)return;
+var b=this;b.disabled=true;b.textContent="Vérification…";
+rpc("list_modules",{p_code:v,p_device:dev()},null,8000).then(function(rows){st("sk_code",v);st("sk_mods",JSON.stringify(rows));MODS=rows;home()}).catch(function(e){
+login(e.kind==="invalid"?"Code invalide, expiré ou déjà utilisé sur un autre appareil.":"Connexion impossible. Vérifie ton internet et réessaie.")})};
+}
+function boot(){
+var c=st("sk_code");if(!c){login();return}
+loading("Connexion…");
+rpc("list_modules",{p_code:c,p_device:dev()},null,8000).then(function(rows){MODS=rows;st("sk_mods",JSON.stringify(rows));home()}).catch(function(e){
+if(e.kind==="invalid"){stDel("sk_code");stDel("sk_mods");idbClear();login("Ton accès n’est plus valide. Entre un code valide.")}
+else{var cm=null;try{cm=JSON.parse(st("sk_mods")||"null")}catch(x){}
+if(cm&&cm.length){MODS=cm;OFFLINE=true;DLSTAT="Mode sans internet : les modules déjà téléchargés sont disponibles.";home()}
+else render('<h2>Connexion impossible</h2><p>Vérifie ton internet puis réessaie.</p><button class="btn" id="re">Réessayer</button>')}
+var r=document.getElementById("re");if(r)r.onclick=boot})}
 function home(q){
-var p=prog(),lv=lvl(p.xp),sk=streakNow(),dn=dnNow();
-var h='<div class="top"><span>sakrkoraych</span><button id="out">Quitter</button></div>'
-+'<div class="stats"><div class="chip">🔥 '+sk+'<small>'+(sk>1?"jours de suite":"jour")+'</small></div><div class="chip">⭐ '+p.xp+'<small>Niveau '+lv.l+'</small></div><div class="chip">🎯 '+Math.min(dn,GOAL)+'/'+GOAL+'<small>aujourd’hui</small></div></div>'
-+'<div class="bar" aria-label="Progression du niveau"><i style="width:'+lv.pct+'%"></i></div><p>Encore '+lv.left+' XP pour le niveau '+(lv.l+1)+'.</p>'
-+'<h2>Choisis un module</h2><p>Télécharge chaque module pour l’utiliser sans internet.</p><button class="btn ghost" id="inst" style="display:'+(DEFERRED?"block":"none")+'">Installer l’application</button><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
+var P0=prog(),lv=lvl(P0.xp),sk=streakNow(),dn=dnNow();
+var total=0;MODS.forEach(function(m){total+=m.n});
+var h='<div class="top"><span>sakrkoraych</span><button id="out">Quitter</button></div><div class="stats"><div class="chip">🔥 '+sk+'<small>'+(sk>1?"jours de suite":"jour")+'</small></div><div class="chip">⭐ '+P0.xp+'<small>Niveau '+lv.l+'</small></div><div class="chip">🎯 '+Math.min(dn,GOAL)+'/'+GOAL+'<small>aujourd’hui</small></div></div><div class="bar"><i style="width:'+lv.pct+'%"></i></div><p>Encore '+lv.left+' XP pour le niveau '+(lv.l+1)+'.</p><h2>Choisis un module</h2><p>'+MODS.length+' modules, '+total.toLocaleString("fr-FR")+' QCM à réponses multiples.</p><p>'+DLSTAT+'</p><input type="search" id="q" placeholder="Rechercher un module" aria-label="Rechercher un module" value="'+esc(q||"")+'"><div id="list">';
 MODS.forEach(function(m){
-if(q&&m.m.toLowerCase().indexOf(q.toLowerCase())<0)return;
-var pc=mastery(m.m);
-h+='<div class="modrow"><button class="mod" data-n="'+esc(m.m)+'"><span style="flex:1"><strong>'+esc(m.m)+' '+crown(pc)+'</strong><br><small>'+m.n+' questions · '+pc+' % maîtrisé</small><span class="bar mini"><i style="width:'+pc+'%"></i></span></span><span aria-hidden="true">›</span></button><button class="dlb" data-c="'+m.c+'" aria-label="Télécharger ce module" title="Télécharger">↓</button></div>'});
-render(h+'</div><p class="credit">Pour installer sans bouton : menu ⋮ du navigateur, puis « Ajouter à l’écran d’accueil ».</p>');
-document.getElementById("inst").onclick=function(){if(DEFERRED){DEFERRED.prompt()}};
+if(q&&m.module.toLowerCase().indexOf(q.toLowerCase())<0)return;
+var pc=mastery(m.module,m.n);h+='<div class="modrow"><button class="mod" data-n="'+esc(m.module)+'"><span><strong>'+esc(m.module)+' '+crown(pc)+'</strong><br><small>'+m.n+' questions · '+pc+' % maîtrisé</small></span><span aria-hidden="true">›</span></button><button class="dlb" data-n="'+esc(m.module)+'" aria-label="Télécharger ce module" title="Télécharger">↓</button></div>'});
+render(h+'</div>');
 checkCached();
 var inp=document.getElementById("q");
 inp.oninput=function(){var v=inp.value;home(v);var e=document.getElementById("q");e.focus();e.setSelectionRange(v.length,v.length)};
 Array.prototype.forEach.call(document.querySelectorAll(".mod"),function(b){b.onclick=function(){setup(b.dataset.n)}});
-Array.prototype.forEach.call(document.querySelectorAll(".dlb"),function(b){b.onclick=function(e){e.stopPropagation();dlChunk(+b.dataset.c)}});
-document.getElementById("out").onclick=function(){wipe();login()};
+Array.prototype.forEach.call(document.querySelectorAll(".dlb"),function(b){b.onclick=function(){dlOne(b.dataset.n)}});
+document.getElementById("out").onclick=function(){stDel("sk_code");stDel("sk_mods");idbClear();CACHE={};AUTO=false;OFFLINE=false;DLSTAT="";login()};
 }
 function setup(n){
-var N=modInfo(n).n,nb=modP(n).bad.length,pc=mastery(n);
-render('<div class="top"><span>'+esc(n)+' '+crown(pc)+'</span><button id="back">Modules</button></div><h2>Comment veux-tu t’entraîner ?</h2><p>'+N+' questions · '+pc+' % maîtrisé.</p><button class="btn" data-k="lesson">Leçon : 10 questions</button><button class="btn" data-k="25">25 questions au hasard</button>'+(nb?'<button class="btn" data-k="wrong">Réviser mes erreurs ('+nb+')</button>':'')+'<button class="btn ghost" data-k="all">Tout le module, dans l’ordre</button>');
+var N=0;MODS.forEach(function(m){if(m.module===n)N=m.n});
+render('<div class="top"><span>'+esc(n)+'</span><button id="back">Modules</button></div><h2>Comment veux-tu t’entraîner ?</h2><p>'+N+' questions · '+mastery(n,N)+' % maîtrisé.</p><button class="btn" data-k="10">10 questions au hasard</button><button class="btn" data-k="25">25 questions au hasard</button><button class="btn ghost" data-k="all">Tout le module, dans l’ordre</button>');
 document.getElementById("back").onclick=function(){home()};
 Array.prototype.forEach.call(document.querySelectorAll("[data-k]"),function(b){b.onclick=function(){start(n,b.dataset.k)}});
 }
+function loadAll(n,from,acc){return rpc("get_questions",{p_code:st("sk_code"),p_device:dev(),p_module:n},{"Range-Unit":"items","Range":from+"-"+(from+999)},40000).then(function(rows){acc=acc.concat(rows);return rows.length>=1000?loadAll(n,from+1000,acc):acc})}
 function start(n,k){
-var ci=modInfo(n).c;
-function go(rows){
-var all=rows.map(function(r,i){return [r[0],r[1],r[2],i]}),m=modP(n),list;
+function go(all){
+var list;all=all.map(function(r,i){return [r[0],r[1],r[2],i]});
 if(k==="all")list=all;
-else if(k==="wrong")list=shuffle(all.filter(function(r){return m.bad.indexOf(r[3])>-1}));
-else if(k==="lesson"){var bad=all.filter(function(r){return m.bad.indexOf(r[3])>-1}),neu=all.filter(function(r){return m.bad.indexOf(r[3])<0&&m.ok.indexOf(r[3])<0}),rest=all.filter(function(r){return m.bad.indexOf(r[3])<0&&m.ok.indexOf(r[3])>-1});
-list=shuffle(bad).concat(shuffle(neu),shuffle(rest)).slice(0,10)}
-else list=shuffle(all).slice(0,+k);
-if(!list.length){setup(n);return}
+else{for(var i=all.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=all[i];all[i]=all[j];all[j]=t}list=all.slice(0,+k)}
 S={n:n,k:k,list:list,i:0,score:0,done:false,combo:0,xp:0,lv0:lvl(prog().xp).l};question()}
-loading("Préparation du module…");
-ensureChunk(ci,function(p){loading("Téléchargement : "+p+" %")}).then(function(){return decChunk(ci)}).then(function(d){go(d[n])}).catch(function(e){
-var msg=e&&e.message==="nocrypto"?"Ce navigateur est trop ancien. Mets à jour Chrome ou Android System WebView.":"Cette partie n’est pas encore téléchargée. Connecte-toi à internet une fois, puis réessaie.";
-if(e&&e.message!=="nocrypto"){idbDel("c:"+ci);RAW[ci]=undefined;DEC[ci]=undefined}
-render('<h2>Module indisponible</h2><p>'+msg+'</p><p><small>Détail technique : '+esc((e&&e.name||"")+" "+(e&&e.message||""))+'</small></p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
-document.getElementById("re").onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)}})}
-function loading(m){render('<h2>'+m+'</h2><p>Un instant…</p>')}
-var CHEER=["Bravo !","Excellent !","Parfait !","Continue comme ça !","Bien joué !"];
+if(CACHE[n]){go(CACHE[n]);return}
+loading("Chargement des questions…");
+idbGet("m:"+n).then(function(c){if(c){CACHE[n]=c;go(c);return}
+return loadAll(n,0,[]).then(function(rows){CACHE[n]=rows.map(function(r){return [r.t,r.o,r.a]});idbSet("m:"+n,CACHE[n]);go(CACHE[n])})}).catch(function(e){
+if(e.kind==="invalid"){stDel("sk_code");login("Ton accès n’est plus valide. Entre un code valide.")}
+else render('<h2>Chargement impossible</h2><p>Vérifie ton internet puis réessaie.</p><button class="btn" id="re">Réessayer</button><button class="btn ghost" id="bk">Retour</button>');
+var r=document.getElementById("re");if(r){r.onclick=function(){start(n,k)};document.getElementById("bk").onclick=function(){setup(n)}}})}
 function question(){
 var q=S.list[S.i];S.done=false;
-var h='<div class="top"><span>'+esc(S.n)+' — '+(S.i+1)+'/'+S.list.length+(S.combo>=2?' · 🔥 '+S.combo:'')+'</span><button id="back">Arrêter</button></div><div class="bar"><i style="width:'+(S.i/S.list.length*100)+'%"></i></div><h2>'+esc(q[0])+'</h2><p>Coche toutes les bonnes réponses.</p><div id="opts">';
+var h='<div class="top"><span>'+esc(S.n)+' — '+(S.i+1)+'/'+S.list.length+'</span><button id="back">Arrêter</button></div><div class="bar"><i style="width:'+(S.i/S.list.length*100)+'%"></i></div><h2>'+esc(q[0])+'</h2><p>Coche toutes les bonnes réponses.</p><div id="opts">';
 q[1].forEach(function(o,i){h+='<label class="opt"><input type="checkbox" value="'+i+'"><span>'+String.fromCharCode(65+i)+'. '+esc(o)+'</span></label>'});
 render(h+'</div><div id="fb"></div><button class="btn" id="val">Valider</button>');
 document.getElementById("back").onclick=function(){setup(S.n)};
@@ -185,33 +155,30 @@ if(b.checked)picked.push(i);b.disabled=true;
 var right=q[2].indexOf(i)>-1;
 if(right)b.parentNode.classList.add("ok");else if(b.checked)b.parentNode.classList.add("bad")});
 var good=picked.length===q[2].length&&picked.every(function(p){return q[2].indexOf(p)>-1});
-S.done=true;touchDay();var p=prog(),m=modP(S.n),msg;p.dn++;
-if(good){S.score++;S.combo++;var gain=10+Math.min(S.combo-1,5)*2;S.xp+=gain;p.xp+=gain;
+S.done=true;touchDay();var P=prog(),m=modP(S.n),msg;P.dn++;
+var letters=q[2].map(function(i){return String.fromCharCode(65+i)}).join(", ");
+if(good){S.score++;S.combo++;var gain=10+Math.min(S.combo-1,5)*2;S.xp+=gain;P.xp+=gain;
 if(m.ok.indexOf(q[3])<0)m.ok.push(q[3]);var bi=m.bad.indexOf(q[3]);if(bi>-1)m.bad.splice(bi,1);
 msg='<div class="expl good"><strong>'+CHEER[Math.floor(Math.random()*CHEER.length)]+'</strong> +'+gain+' XP'+(S.combo>=2?' · 🔥 série de '+S.combo:'')+'</div>';vib(25)}
-else{S.combo=0;if(m.bad.indexOf(q[3])<0)m.bad.push(q[3]);
-var letters=q[2].map(function(i){return String.fromCharCode(65+i)}).join(", ");
-msg='<div class="expl wrong"><strong>Réponse attendue : '+letters+'.</strong></div>';vib([40,40,40])}
-if(p.dn===GOAL&&p.gd!==today()){p.gd=today();msg+='<div class="expl good"><strong>🎯 Objectif du jour atteint !</strong></div>'}
+else{S.combo=0;if(m.bad.indexOf(q[3])<0)m.bad.push(q[3]);msg='<div class="expl wrong"><strong>Réponse attendue : '+letters+'.</strong></div>';vib([40,40,40])}
+if(P.dn===GOAL&&P.gd!==today()){P.gd=today();msg+='<div class="expl good"><strong>🎯 Objectif du jour atteint !</strong></div>'}
 saveProg();
 document.getElementById("fb").innerHTML=msg;
 this.textContent=S.i+1<S.list.length?"Question suivante":"Voir mon score";
 }else if(S.i+1<S.list.length){S.i++;question()}else result()};
 }
 function result(){
-var p=prog(),n=S.list.length,pct=Math.round(S.score/n*100),bonus=0;
+var P=prog(),n=S.list.length,pct=Math.round(S.score/n*100),bonus=0;
 if(S.score===n&&n>=5)bonus=20;else if(pct>=80)bonus=10;
-if(bonus){p.xp+=bonus;S.xp+=bonus}saveProg();
-var lv=lvl(p.xp),up=lv.l>S.lv0,mc=mastery(S.n),nb=modP(S.n).bad.length;
+if(bonus){P.xp+=bonus;S.xp+=bonus}saveProg();
+var lv=lvl(P.xp),up=lv.l>S.lv0,mc=mastery(S.n,modInfoN(S.n));
 var emo=pct>=90?"🏆":pct>=70?"🎉":pct>=50?"💪":"📚";
 var ttl=pct>=90?"Magnifique !":pct>=70?"Très bien !":pct>=50?"Bien joué !":"Continue, tu progresses !";
 render('<div class="big" aria-hidden="true">'+emo+'</div><h2>'+ttl+'</h2><div class="score">'+S.score+' / '+n+'</div>'
 +'<div class="stats"><div class="chip">⭐ +'+S.xp+'<small>XP gagnés</small></div><div class="chip">🔥 '+streakNow()+'<small>jours de suite</small></div><div class="chip">'+crown(mc)+' '+mc+' %<small>maîtrisé</small></div></div>'
 +(bonus?'<p>Bonus de fin de leçon : +'+bonus+' XP.</p>':'')+(up?'<div class="expl good"><strong>⬆️ Niveau '+lv.l+' atteint !</strong></div>':'')
-+'<p>Une question est juste seulement si tu as coché toutes les bonnes réponses et aucune autre.</p>'
-+'<button class="btn" id="again">Nouvelle leçon</button>'+(nb?'<button class="btn" id="wr">Réviser mes erreurs ('+nb+')</button>':'')+'<button class="btn ghost" id="mods">Choisir un autre module</button>');
-document.getElementById("again").onclick=function(){start(S.n,S.k==="wrong"?"lesson":S.k)};
-var w=document.getElementById("wr");if(w)w.onclick=function(){start(S.n,"wrong")};
++'<p>Une question est juste seulement si tu as coché toutes les bonnes réponses et aucune autre.</p><button class="btn" id="again">Recommencer</button><button class="btn ghost" id="mods">Choisir un autre module</button>');
+document.getElementById("again").onclick=function(){start(S.n,S.k)};
 document.getElementById("mods").onclick=function(){home()};
 }
 boot();
